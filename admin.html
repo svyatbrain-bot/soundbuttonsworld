@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Soundboard Admin</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:14px; font-family:system-ui,sans-serif; background:#fff; color:#111; }
+  h1 { font-size:22px; margin:0; }
+  h2 { font-size:18px; margin:22px 0 10px; }
+  .head { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
+  .head a, .head button { font-size:14px; padding:6px 12px; border:2px solid #111; border-radius:16px; background:#fff; color:#111; text-decoration:none; }
+  #msg { min-height:20px; font-size:15px; color:#b00020; margin:6px 0; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; padding:12px; background:#f3f3f3; border-radius:12px; }
+  .bar input[type=text] { flex:1; min-width:120px; padding:8px; font-size:16px; }
+  .bar input[type=color] { width:48px; height:40px; padding:0; border:0; }
+  .bar button { padding:8px 14px; font-size:16px; }
+  #drop { flex-basis:100%; padding:22px 10px; text-align:center; border:2px dashed #999; border-radius:12px; cursor:pointer; background:#fff; }
+  #drop.over { border-color:#2563eb; background:#e8efff; }
+  .row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:8px 0; border-bottom:1px solid #ddd; }
+  .row .dot { width:20px; height:20px; border-radius:50%; border:2px solid #222; }
+  .row .nm { flex:1; min-width:100px; }
+  .row button { padding:6px 12px; font-size:15px; }
+  html { -webkit-text-size-adjust:100%; }
+  body { max-width:900px; margin:0 auto; padding:14px; padding-left:calc(14px + env(safe-area-inset-left)); padding-right:calc(14px + env(safe-area-inset-right)); padding-top:calc(14px + env(safe-area-inset-top)); padding-bottom:calc(14px + env(safe-area-inset-bottom)); }
+  button, #drop { touch-action:manipulation; }
+  button:focus-visible, input:focus-visible { outline:3px solid #2563eb; outline-offset:2px; }
+  @media (pointer:coarse) { .row button, .bar button, .head button, .head a { min-height:42px; } }
+  @media (max-width:480px) { .bar input[type=text] { flex-basis:100%; } .row button { flex:1; } }
+  @media (min-width:700px) { h1 { font-size:26px; } .row { padding:10px 0; } }
+  #volBar { position:fixed; left:0; right:0; bottom:0; z-index:7; background:#fff; border-top:1px solid #ddd; display:flex; align-items:center; justify-content:center; padding:10px 14px; padding-bottom:calc(10px + env(safe-area-inset-bottom)); }
+  #volBar > * { margin:0 5px; }
+  #volBar input[type=range] { flex:1; max-width:420px; height:32px; touch-action:manipulation; }
+  #volPct { width:42px; font-size:14px; text-align:right; }
+  body { padding-bottom:calc(84px + env(safe-area-inset-bottom)); }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<div class="head">
+  <h1>Admin</h1>
+  <div><button id="editBtn">Edit</button> <button id="lock">Lock</button> <a href="index.html">Back to soundboard</a> <button id="out">Sign out</button></div>
+</div>
+<div id="msg">Checking your account...</div>
+
+<div id="app" class="hidden">
+  <div id="settings" class="bar hidden">
+    <strong style="flex-basis:100%">Random mode</strong>
+    <label><input type="checkbox" id="rmOn"> Show only some random sounds</label>
+    <label>How many <input type="number" id="rmCount" min="1" max="50" style="width:70px;padding:8px;font-size:16px"></label>
+    <button id="rmSave">Save</button>
+    <span id="rmState"></span>
+    <strong style="flex-basis:100%;margin-top:10px">Banner</strong>
+    <label><input type="checkbox" id="bnOn"> Show banner</label>
+    <input type="text" id="bnText" placeholder="Banner message" maxlength="140">
+    <button id="bnSave">Save banner</button>
+    <span id="bnState"></span>
+  </div>
+  <div id="rmSummary" style="font-size:14px;color:#555;margin-top:8px"></div>
+  <div id="bnSummary" style="font-size:14px;color:#555;margin-top:4px"></div>
+  <h2 id="pendTitle">Waiting for approval</h2>
+  <div id="pending"></div>
+
+  <h2>Upload sounds</h2>
+  <div class="bar">
+    <div id="drop">Drop audio files here, or tap to choose<br><small id="picked"></small></div>
+    <input type="file" id="file" accept="audio/*" multiple class="hidden">
+    <input type="text" id="name" placeholder="Button name">
+    <label>Color <input type="color" id="color" value="#d71f1f"></label>
+    <button id="add">Upload</button>
+  </div>
+
+  <h2 id="allTitle">All sounds</h2>
+  <div id="all"></div>
+</div>
+
+<div id="volBar">
+  <span aria-hidden="true">&#128264;</span>
+  <input type="range" id="vol" min="0" max="100" step="1" aria-label="Volume">
+  <span aria-hidden="true">&#128266;</span>
+  <span id="volPct"></span>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
+<script>
+  var db = supabase.createClient("https://rrzrndakqxcnnfvlodmn.supabase.co", "sb_publishable_QghoJLHFv2Ir0C9V-NdsnA_Cg8KtBN3");
+  var $ = function (id) { return document.getElementById(id); };
+  var audio = null, files = [];
+
+  function say(t) { $("msg").textContent = t; }
+  function urlOf(path) { return db.storage.from("sounds").getPublicUrl(path).data.publicUrl; }
+  // ---- Volume (everyone) ----
+  var vol = 1;
+  try { var sv = parseFloat(localStorage.getItem("vol")); if (!isNaN(sv)) vol = Math.min(1, Math.max(0, sv)); } catch (e) {}
+  var nativeVol = (function () { try { var t = new Audio(); t.volume = 0.5; return t.volume === 0.5; } catch (e) { return false; } })();
+  var actx = null, gainNode = null;
+  function setVol(v) {
+    vol = v;
+    try { localStorage.setItem("vol", String(v)); } catch (e) {}
+    if (gainNode) gainNode.gain.value = v;
+    if (audio && nativeVol) audio.volume = v;
+    $("volPct").textContent = Math.round(v * 100) + "%";
+  }
+  $("vol").value = Math.round(vol * 100);
+  $("volPct").textContent = Math.round(vol * 100) + "%";
+  $("vol").oninput = function () { setVol(this.value / 100); };
+  function makeAudio(url) {
+    var a = new Audio();
+    if (nativeVol) { a.volume = vol; a.src = url; return a; }
+    // iPhone/iPad ignore audio.volume, so route through a gain control instead
+    a.crossOrigin = "anonymous";
+    a.src = url;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!actx) { actx = new AC(); gainNode = actx.createGain(); gainNode.connect(actx.destination); }
+      gainNode.gain.value = vol;
+      if (actx.state === "suspended") actx.resume();
+      actx.createMediaElementSource(a).connect(gainNode);
+    } catch (e) {}
+    return a;
+  }
+
+  function play(path) {
+    try { if (audio) audio.pause(); } catch (e) {}
+    audio = makeAudio(urlOf(path));
+    audio.play().catch(function () { say("Tap again to allow sound."); });
+  }
+  function rid() { return Math.random().toString(36).slice(2, 8); }
+
+  function row(s, buttons) {
+    var r = document.createElement("div");
+    r.className = "row";
+    r.innerHTML = '<span class="dot"></span><span class="nm"></span>';
+    r.querySelector(".dot").style.background = s.color;
+    r.querySelector(".nm").textContent = s.name;
+    buttons.forEach(function (b) {
+      var el = document.createElement("button");
+      el.textContent = b[0];
+      el.onclick = b[1];
+      r.appendChild(el);
+    });
+    return r;
+  }
+
+  async function removeSound(s) {
+    await db.storage.from("sounds").remove([s.path]);
+    var r = await db.from("sounds").delete().eq("id", s.id);
+    if (r.error) throw r.error;
+  }
+
+  async function refresh() {
+    var res = await db.from("sounds").select("*").order("created_at", { ascending: true });
+    if (res.error) { say(res.error.message); return; }
+    var pend = res.data.filter(function (s) { return !s.approved; });
+    var live = res.data.filter(function (s) { return s.approved; });
+    $("pendTitle").textContent = "Waiting for approval (" + pend.length + ")";
+    $("allTitle").textContent = "All sounds (" + live.length + ")";
+    $("pending").innerHTML = ""; $("all").innerHTML = "";
+    pend.forEach(function (s) {
+      $("pending").appendChild(row(s, [
+        ["Play", function () { play(s.path); }],
+        ["Approve", async function () {
+          var r = await db.from("sounds").update({ approved: true }).eq("id", s.id);
+          if (r.error) say(r.error.message); else refresh();
+        }],
+        ["Reject", async function () {
+          try { await removeSound(s); refresh(); } catch (e) { say(e.message); }
+        }]
+      ]));
+    });
+    live.forEach(function (s) {
+      $("all").appendChild(row(s, [
+        ["Play", function () { play(s.path); }],
+        ["Delete", async function () {
+          if (!confirm("Delete \"" + s.name + "\" for everyone?")) return;
+          try { await removeSound(s); refresh(); } catch (e) { say(e.message); }
+        }]
+      ]));
+    });
+  }
+
+  // ---- drag and drop upload ----
+  function setFiles(list) {
+    files = Array.prototype.filter.call(list, function (f) { return f.type.indexOf("audio/") === 0; });
+    $("picked").textContent = files.map(function (f) { return f.name; }).join(", ");
+    if (files.length === 1) $("name").value = files[0].name.replace(/\.[^.]+$/, "");
+    if (list.length && !files.length) say("Audio files only.");
+  }
+  $("drop").onclick = function () { $("file").click(); };
+  $("file").onchange = function () { setFiles($("file").files); };
+  ["dragenter", "dragover"].forEach(function (ev) {
+    $("drop").addEventListener(ev, function (e) { e.preventDefault(); $("drop").classList.add("over"); });
+  });
+  ["dragleave", "drop"].forEach(function (ev) {
+    $("drop").addEventListener(ev, function (e) { e.preventDefault(); $("drop").classList.remove("over"); });
+  });
+  $("drop").addEventListener("drop", function (e) { setFiles(e.dataTransfer.files); });
+  window.addEventListener("dragover", function (e) { e.preventDefault(); });
+  window.addEventListener("drop", function (e) { e.preventDefault(); });
+
+  $("add").onclick = async function () {
+    if (!files.length) { say("Drop or pick an audio file first."); return; }
+    var n = 0;
+    try {
+      for (var i = 0; i < files.length; i++) {
+        say("Uploading " + (i + 1) + " of " + files.length + "...");
+        var f = files[i];
+        var ext = (f.name.match(/\.[a-zA-Z0-9]{1,5}$/) || [".mp3"])[0];
+        var path = Date.now() + "_" + rid() + ext;
+        var label = (files.length === 1 ? $("name").value : f.name.replace(/\.[^.]+$/, "")).trim().slice(0, 40) || "Sound";
+        var up = await db.storage.from("sounds").upload(path, f, { contentType: f.type });
+        if (up.error) throw up.error;
+        var ins = await db.from("sounds").insert({ name: label, color: $("color").value, path: path, approved: true });
+        if (ins.error) throw ins.error;
+        n++;
+      }
+      files = []; $("file").value = ""; $("name").value = ""; $("picked").textContent = "";
+      await refresh();
+      say("");
+      alert("Added " + n + " sound" + (n === 1 ? "" : "s") + "!");
+    } catch (e) { say("Upload failed: " + e.message); }
+  };
+
+  // ---- Edit: random mode ----
+  var rm = { enabled: false, count: 5 };
+  function showRm() {
+    $("rmOn").checked = rm.enabled; $("rmCount").value = rm.count;
+    $("rmSummary").textContent = rm.enabled
+      ? "Random mode is ON: the site shows " + rm.count + " random sounds and reshuffles each time one is played."
+      : "Random mode is OFF: the site shows every sound.";
+  }
+  var bn = { enabled: false, text: "Remodeling is in progress. Currently closed." };
+  function showBn() {
+    $("bnOn").checked = bn.enabled; $("bnText").value = bn.text;
+    $("bnSummary").textContent = bn.enabled ? "Banner is ON: \"" + bn.text + "\"" : "Banner is OFF.";
+  }
+  async function loadRm() {
+    var r = await db.from("site_settings").select("key,value").in("key", ["random_mode", "banner"]);
+    (r.data || []).forEach(function (row) {
+      var v = row.value || {};
+      if (row.key === "random_mode") { rm.enabled = !!v.enabled; rm.count = Math.max(1, parseInt(v.count, 10) || 5); }
+      if (row.key === "banner") { bn.enabled = !!v.enabled; bn.text = v.text || bn.text; }
+    });
+    showRm(); showBn();
+  }
+  $("bnSave").onclick = async function () {
+    var val = { enabled: $("bnOn").checked, text: $("bnText").value.trim().slice(0, 140) || "Remodeling is in progress. Currently closed." };
+    $("bnState").textContent = "Saving...";
+    var r = await db.from("site_settings").upsert({ key: "banner", value: val, updated_at: new Date().toISOString() });
+    if (r.error) { $("bnState").textContent = "Error: " + r.error.message; return; }
+    bn = val; showBn();
+    $("bnState").textContent = "Saved!";
+    setTimeout(function () { $("bnState").textContent = ""; }, 2000);
+  };
+  $("editBtn").onclick = function () { $("settings").classList.toggle("hidden"); };
+  $("rmSave").onclick = async function () {
+    var n = Math.min(50, Math.max(1, parseInt($("rmCount").value, 10) || 5));
+    var val = { enabled: $("rmOn").checked, count: n };
+    $("rmState").textContent = "Saving...";
+    var r = await db.from("site_settings").upsert({ key: "random_mode", value: val, updated_at: new Date().toISOString() });
+    if (r.error) { $("rmState").textContent = "Error: " + r.error.message; return; }
+    rm = val; showRm();
+    $("rmState").textContent = "Saved!";
+    setTimeout(function () { $("rmState").textContent = ""; }, 2000);
+  };
+
+  $("lock").onclick = function () {
+    if (!confirm("Lock this device to the soundboard? Tap the lock icon on the soundboard to unlock.")) return;
+    try { localStorage.setItem("kiosk", "1"); } catch (e) { say("This browser can't save the lock."); return; }
+    location.href = "index.html";
+  };
+  $("out").onclick = async function () { await db.auth.signOut(); location.href = "index.html"; };
+
+  // ---- gate: only admin accounts get in ----
+  (async function () {
+    try { if (localStorage.getItem("kiosk") === "1") { location.href = "index.html"; return; } } catch (e) {}
+    var s = await db.auth.getSession();
+    if (!s.data.session) { say("Sign in on the main page first."); setTimeout(function () { location.href = "index.html"; }, 1500); return; }
+    var r = await db.rpc("is_admin");
+    if (r.data !== true) { say("This account is not an admin."); setTimeout(function () { location.href = "index.html"; }, 1500); return; }
+    say("");
+    $("app").classList.remove("hidden");
+    refresh();
+    loadRm();
+  })();
+</script>
+</body>
+</html>
