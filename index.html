@@ -55,6 +55,7 @@
   .hidden { display:none; }
   #msg { font-size:14px; min-height:18px; }
   #adminLink { margin-top:24px; text-align:center; }
+  #adminMsg { margin-top:8px; font-size:14px; color:#b00020; }
   #adminLink button { background:none; border:0; color:#111; opacity:.55; font-size:14px; text-decoration:underline; }
 </style>
 </head>
@@ -89,32 +90,13 @@
   <button id="psubmit">Send</button>
 </div>
 
-<div id="adminLink"><button id="adminBtn">Admin</button></div>
-
-<div id="login" class="bar hidden">
-  <input type="password" id="pw" placeholder="Admin password">
-  <button id="go">Enter</button>
-</div>
-
-<div id="panel" class="bar hidden">
-  <div id="drop">Drop audio files here, or tap to choose<br><small id="picked"></small></div>
-  <input type="file" id="file" accept="audio/*" multiple class="hidden">
-  <input type="text" id="name" placeholder="Button name">
-  <label>Color <input type="color" id="color" value="#d71f1f"></label>
-  <button id="add">Upload</button>
-  <button id="out">Log out</button>
-</div>
-
-<div id="pendingBox" class="bar hidden" style="display:block">
-  <strong id="pendingTitle">Waiting for approval</strong>
-  <div id="pendingList"></div>
-</div>
+<div id="adminLink"><button id="adminBtn">Admin</button><div id="adminMsg"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
 <script>
-  var SUPABASE_URL = "https://ycbqjuygvnlwhvksbiqx.supabase.co";
-  var SUPABASE_KEY = "sb_publishable_DjUhPFQBOEsXmoaIu6F_Ow_G3OP_qTX";
-  var FN = SUPABASE_URL + "/functions/v1/soundboard-admin";
+  var SUPABASE_URL = "https://rrzrndakqxcnnfvlodmn.supabase.co";
+  var SUPABASE_KEY = "sb_publishable_QghoJLHFv2Ir0C9V-NdsnA_Cg8KtBN3";
+  var FN = SUPABASE_URL + "/functions/v1/soundboard-public";
 
   var db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   var $ = function (id) { return document.getElementById(id); };
@@ -167,16 +149,6 @@
     current.play().catch(function () { say("Tap again to allow sound."); });
   }
 
-  async function call(fields) {
-    var f = new FormData();
-    f.append("password", password);
-    for (var k in fields) f.append(k, fields[k]);
-    var r = await fetch(FN, { method: "POST", body: f });
-    var j = await r.json().catch(function () { return { error: "Bad response" }; });
-    if (!r.ok) throw new Error(j.error || "Failed");
-    return j;
-  }
-
   var SHARE_SVG = '<svg viewBox="0 0 24 24"><path d="M18 16a3 3 0 0 0-2.1.9l-7.1-4.2a3.2 3.2 0 0 0 0-1.4l7-4.1A3 3 0 1 0 15 5a3 3 0 0 0 .1.7L8 9.8a3 3 0 1 0 0 4.4l7.1 4.2A3 3 0 1 0 18 16z"/></svg>';
 
   async function shareSound(id) {
@@ -213,16 +185,6 @@
     plus.onclick = function () { toggleMine(s.id); };
     wrap.appendChild(plus);
 
-    if (admin) {
-      var d = document.createElement("button");
-      d.className = "del";
-      d.textContent = "\u00d7";
-      d.onclick = async function () {
-        if (!confirm("Delete \"" + s.name + "\" for everyone?")) return;
-        try { await call({ action: "delete", id: s.id }); load(); } catch (e) { say(e.message); }
-      };
-      wrap.appendChild(d);
-    }
     cell.appendChild(wrap);
 
     var label = document.createElement("div");
@@ -306,32 +268,21 @@
     } catch (e) { authSay(e.message); }
   };
   $("pw2").onkeydown = function (e) { if (e.key === "Enter") $("doIn").onclick(); };
+  var wantAdmin = false;
+  async function goAdmin() {
+    var m = $("adminMsg");
+    if (!user) { wantAdmin = true; openAuth("Sign in with your admin account"); return; }
+    m.textContent = "Checking...";
+    var r = await db.rpc("is_admin");
+    if (r.data === true) { location.href = "admin.html"; }
+    else { m.textContent = "This account is not an admin."; }
+  }
+  $("adminBtn").onclick = goAdmin;
   db.auth.onAuthStateChange(function (ev, session) {
     user = session ? session.user : null;
     refreshAuth();
-    setTimeout(async function () { await loadMine(); render(); }, 0);
+    setTimeout(async function () { await loadMine(); render(); if (wantAdmin && user) { wantAdmin = false; goAdmin(); } }, 0);
   });
-
-  // ---- Admin ----
-  $("adminBtn").onclick = function () { if (!admin) { show("login", true); $("pw").focus(); } };
-
-  $("go").onclick = async function () {
-    password = $("pw").value;
-    try {
-      await call({ action: "check" });
-      admin = true;
-      $("pw").value = "";
-      show("login", false); show("panel", true); show("pendingBox", true); show("adminLink", false);
-      render(); loadPending();
-    } catch (e) { password = ""; say(e.message); }
-  };
-  $("pw").onkeydown = function (e) { if (e.key === "Enter") $("go").onclick(); };
-
-  $("out").onclick = function () {
-    admin = false; password = "";
-    show("panel", false); show("pendingBox", false); show("adminLink", true);
-    render();
-  };
 
   function dropZone(p, multi) {
     var st = { files: [] };
@@ -358,54 +309,7 @@
   }
   window.addEventListener("dragover", function (e) { e.preventDefault(); });
   window.addEventListener("drop", function (e) { e.preventDefault(); });
-  var adminDrop = dropZone("", true);
   var pubDrop = dropZone("p", false);
-
-  // ---- Admin: upload ----
-  $("add").onclick = async function () {
-    var files = adminDrop.files;
-    if (!files.length) { say("Drop or pick an audio file first."); return; }
-    var n = 0;
-    try {
-      for (var i = 0; i < files.length; i++) {
-        say("Uploading " + (i + 1) + " of " + files.length + "...");
-        var label = files.length === 1 ? $("name").value : files[i].name.replace(/\.[^.]+$/, "");
-        await call({ action: "add", file: files[i], name: label, color: $("color").value });
-        n++;
-      }
-      adminDrop.reset();
-    } catch (e) { say("Upload failed: " + e.message); return; }
-    await load();
-    say("Added " + n + "!");
-  };
-
-  // ---- Admin: approve / reject ----
-  async function loadPending() {
-    if (!admin) return;
-    try {
-      var j = await call({ action: "list_pending" });
-      $("pendingTitle").textContent = "Waiting for approval (" + j.sounds.length + ")";
-      var box = $("pendingList");
-      box.innerHTML = "";
-      j.sounds.forEach(function (s) {
-        var url = db.storage.from("sounds").getPublicUrl(s.path).data.publicUrl;
-        var row = document.createElement("div");
-        row.className = "pitem";
-        row.innerHTML = '<span class="dot"></span><span class="nm"></span>';
-        row.querySelector(".dot").style.background = s.color;
-        row.querySelector(".nm").textContent = s.name;
-        function btn(t, fn) { var b = document.createElement("button"); b.textContent = t; b.onclick = fn; row.appendChild(b); }
-        btn("Play", function () { play(url); });
-        btn("Approve", async function () {
-          try { await call({ action: "approve", id: s.id }); await load(); loadPending(); } catch (e) { say(e.message); }
-        });
-        btn("Reject", async function () {
-          try { await call({ action: "delete", id: s.id }); loadPending(); } catch (e) { say(e.message); }
-        });
-        box.appendChild(row);
-      });
-    } catch (e) { say(e.message); }
-  }
 
   // ---- Public: submit a sound ----
   $("psubmit").onclick = async function () {
