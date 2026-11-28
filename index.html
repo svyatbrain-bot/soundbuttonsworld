@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Soundboard</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:14px; font-family:system-ui,sans-serif; background:#fff; color:#111; }
+  h1 { font-size:22px; margin:0; }
+  .head { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+  #authBar { display:flex; align-items:center; gap:8px; font-size:14px; }
+  #authBar button { padding:6px 12px; font-size:14px; border:2px solid #111; border-radius:16px; background:#fff; color:#111; }
+  .tabs { display:flex; gap:8px; margin-bottom:18px; }
+  .tabs button { padding:8px 16px; font-size:16px; border:2px solid #111; border-radius:20px; background:#fff; color:#111; }
+  .tabs button.on { background:#111; color:#fff; }
+
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:22px 8px; }
+  .cell { text-align:center; padding-bottom:10px; border-bottom:1px solid #eee; }
+  .padwrap { position:relative; font-size:8px; width:13em; height:12em; margin:0 auto; }
+
+  /* 3D round button */
+  .pad { position:absolute; top:0; right:0; bottom:0; left:0; border:0; background:none; padding:0; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .base { position:absolute; left:0; right:0; bottom:0; height:8em; border-radius:50%; background:#cfc9cf; border:.625em solid #2a2a2e; box-shadow:inset 0 -.75em 0 #8f8a90; }
+  .side, .top { position:absolute; left:11%; width:78%; border-radius:50%; transition:transform .06s; }
+  .side { top:3em; height:5.5em; background:var(--c); filter:brightness(.6); }
+  .top  { top:1.25em; height:6.25em; background:var(--c); box-shadow:inset 0 .625em 1em rgba(255,255,255,.35); }
+  .pad:active .side, .pad:active .top { transform:translateY(.875em); }
+
+  .plus { position:absolute; top:0; right:0; width:28px; height:28px; border-radius:50%; border:0; background:#2e9e4f; color:#fff; font-size:20px; line-height:28px; padding:0; box-shadow:0 1px 3px rgba(0,0,0,.35); }
+  .plus.in { background:#1b6f36; font-size:16px; }
+  .del { position:absolute; top:0; left:0; width:28px; height:28px; border-radius:50%; border:0; background:#111; color:#fff; font-size:16px; padding:0; }
+
+  .label { margin-top:6px; font-size:15px; text-decoration:underline; word-break:break-word; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; min-height:36px; }
+  .icons { margin-top:4px; }
+  .icons button { border:0; background:none; padding:4px 8px; }
+  .icons svg { width:22px; height:22px; fill:#3b6fd4; }
+  .pulse { animation:pulse 1s 3; }
+  @keyframes pulse { 50% { background:#fff4b8; } }
+
+  .bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:16px 0; padding:12px; background:#f3f3f3; border-radius:12px; }
+  .bar input[type=text], .bar input[type=password], .bar input[type=email] { flex:1; min-width:120px; padding:8px; font-size:16px; }
+  .bar input[type=color] { width:48px; height:40px; padding:0; border:0; }
+  .bar button { padding:8px 14px; font-size:16px; }
+  #drop, #pdrop { flex-basis:100%; padding:22px 10px; text-align:center; border:2px dashed #999; border-radius:12px; cursor:pointer; background:#fff; }
+  #drop.over, #pdrop.over { border-color:#2563eb; background:#e8efff; }
+  .pitem { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:8px 0; border-bottom:1px solid #ddd; }
+  .pitem .dot { width:20px; height:20px; border-radius:50%; border:2px solid #222; }
+  .pitem .nm { flex:1; min-width:100px; }
+  .pitem button { padding:6px 12px; font-size:15px; }
+  h2 { font-size:18px; margin:18px 0 10px; }
+  #mineHint { font-size:15px; margin-bottom:10px; color:#444; }
+  #mineHint button { padding:6px 12px; font-size:15px; border:2px solid #111; border-radius:16px; background:#fff; color:#111; }
+  body.kiosk .nk, body.kiosk #authBar, body.kiosk #authBox, body.kiosk #submitBox, body.kiosk #adminLink, body.kiosk .plus, body.kiosk .icons { display:none !important; }
+  body.kiosk.unlocking #authBox { display:flex !important; }
+  body.kiosk { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; overscroll-behavior:none; }
+  #lockBtn { display:none; position:fixed; right:10px; bottom:10px; width:44px; height:44px; border-radius:50%; border:0; background:#0003; font-size:20px; z-index:8; }
+  body.kiosk #lockBtn { display:block; }
+  #kioskStart { display:none; position:fixed; top:0; right:0; bottom:0; left:0; background:#fff; z-index:9; text-align:center; padding-top:30vh; font-size:22px; }
+  #kioskStart button { margin-top:16px; padding:14px 28px; font-size:20px; border:0; border-radius:14px; background:#111; color:#fff; }
+  html { -webkit-text-size-adjust:100%; }
+  body { max-width:1200px; margin:0 auto; padding:14px; padding-left:calc(14px + env(safe-area-inset-left)); padding-right:calc(14px + env(safe-area-inset-right)); padding-top:calc(14px + env(safe-area-inset-top)); padding-bottom:calc(14px + env(safe-area-inset-bottom)); }
+  button, .pad, #drop, #pdrop { touch-action:manipulation; }
+  .pad { font-size:inherit; }
+  button:focus-visible, input:focus-visible { outline:3px solid #2563eb; outline-offset:2px; }
+  #lockBtn { bottom:calc(10px + env(safe-area-inset-bottom)); right:calc(10px + env(safe-area-inset-right)); }
+  .bar input[type=text], .bar input[type=password], .bar input[type=email] { max-width:100%; }
+  @media (hover:hover) { .pad:hover .top { filter:brightness(1.1); } .tabs button:hover { opacity:.85; } }
+  @media (pointer:coarse) { .plus { width:34px; height:34px; line-height:34px; } .icons button { padding:10px 14px; } .bar button, #authBar button { min-height:40px; } }
+  @media (max-width:480px) { .bar input[type=text], .bar input[type=password], .bar input[type=email] { flex-basis:100%; } }
+  @media (min-width:700px) { .grid { grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:28px 12px; } .padwrap { font-size:10px; } .label { font-size:16px; } h1 { font-size:26px; } }
+  @media (min-width:1100px) { .grid { grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); } .padwrap { font-size:12px; } .label { font-size:17px; } }
+  #volBar { position:fixed; left:0; right:0; bottom:0; z-index:7; background:#fff; border-top:1px solid #ddd; display:flex; align-items:center; justify-content:center; padding:10px 14px; padding-bottom:calc(10px + env(safe-area-inset-bottom)); }
+  #volBar > * { margin:0 5px; }
+  #volBar input[type=range] { flex:1; max-width:420px; height:32px; touch-action:manipulation; }
+  #volPct { width:42px; font-size:14px; text-align:right; }
+  body { padding-bottom:calc(84px + env(safe-area-inset-bottom)); }
+  #lockBtn { bottom:calc(72px + env(safe-area-inset-bottom)); }
+  #banner { display:none; background:#ffcc00; color:#111; text-align:center; font-weight:600; font-size:17px; padding:12px 14px; border-radius:12px; margin-bottom:14px; }
+  .hidden { display:none; }
+  #msg { font-size:14px; min-height:18px; }
+  #adminLink { margin-top:24px; text-align:center; }
+  #adminMsg { margin-top:8px; font-size:14px; color:#b00020; }
+  #adminLink button { background:none; border:0; color:#111; opacity:.55; font-size:14px; text-decoration:underline; }
+</style>
+</head>
+<body>
+<div id="banner"></div>
+<div class="head">
+  <h1>Soundboard</h1>
+  <div id="authBar"><span id="who"></span><button id="authBtn">Sign in</button></div>
+</div>
+<div id="authBox" class="bar hidden">
+  <strong id="authHint" style="flex-basis:100%">Sign in</strong>
+  <input type="email" id="em" placeholder="Email" autocomplete="email">
+  <input type="password" id="pw2" placeholder="Password (6+ characters)" autocomplete="current-password">
+  <button id="doIn">Sign in</button>
+  <button id="doUp">Create account</button>
+  <button id="doCancel">Close</button>
+  <div id="authMsg" style="flex-basis:100%;color:#b00020;font-size:15px;min-height:18px"></div>
+</div>
+<h2 class="nk" style="margin-top:6px">My soundboard</h2>
+<div id="mineHint" class="nk"></div>
+<div id="mineGrid" class="grid nk"></div>
+
+<h2>All sounds</h2>
+<div id="randNote" style="font-size:14px;color:#555;margin-bottom:8px"></div>
+<div id="grid" class="grid"></div>
+<div id="msg"></div>
+
+<div class="bar" id="submitBox">
+  <strong style="flex-basis:100%">Submit a sound <small>(it shows up after it is approved)</small></strong>
+  <div id="pdrop">Drop an audio file here, or tap to choose<br><small id="ppicked"></small></div>
+  <input type="file" id="pfile" accept="audio/*" class="hidden">
+  <input type="text" id="pname" placeholder="Button name">
+  <label>Color <input type="color" id="pcolor" value="#2563eb"></label>
+  <button id="psubmit">Send</button>
+</div>
+
+<div id="adminLink"><button id="adminBtn">Admin</button><div id="adminMsg"></div></div>
+
+<div id="volBar">
+  <span aria-hidden="true">&#128264;</span>
+  <input type="range" id="vol" min="0" max="100" step="1" aria-label="Volume">
+  <span aria-hidden="true">&#128266;</span>
+  <span id="volPct"></span>
+</div>
+
+<button id="lockBtn" title="Unlock">&#128274;</button>
+<div id="kioskStart"><div>Locked mode</div><button id="kioskGo">Tap to start</button></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
+<script>
+  var SUPABASE_URL = "https://rrzrndakqxcnnfvlodmn.supabase.co";
+  var SUPABASE_KEY = "sb_publishable_QghoJLHFv2Ir0C9V-NdsnA_Cg8KtBN3";
+  var FN = SUPABASE_URL + "/functions/v1/soundboard-public";
+
+  var db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  var $ = function (id) { return document.getElementById(id); };
+  var admin = false, password = "", current = null, sounds = [], tab = "all";
+
+  // ---- Accounts + My soundboard (saved in the account) ----
+  var mine = [], user = null;
+
+  function authSay(t) { $("authMsg").textContent = t; }
+  function openAuth(hint) {
+    authSay("");
+    $("authHint").textContent = hint || "Sign in or create an account";
+    show("authBox", true);
+    $("em").focus();
+  }
+  function refreshAuth() {
+    $("who").textContent = user ? user.email : "";
+    $("authBtn").textContent = user ? "Sign out" : "Sign in";
+  }
+  async function loadMine() {
+    mine = [];
+    if (user) {
+      var r = await db.from("soundboard_favorites").select("sound_id");
+      if (!r.error) mine = r.data.map(function (x) { return x.sound_id; });
+    }
+  }
+  async function toggleMine(id) {
+    if (!user) { openAuth("Create a free account (or sign in) to make your own soundboard."); return; }
+    var i = mine.indexOf(id);
+    try {
+      if (i > -1) {
+        var r = await db.from("soundboard_favorites").delete().eq("sound_id", id);
+        if (r.error) throw r.error;
+        mine.splice(i, 1);
+      } else {
+        var r2 = await db.from("soundboard_favorites").insert({ sound_id: id });
+        if (r2.error) throw r2.error;
+        mine.push(id);
+      }
+      render();
+    } catch (e) { say("Error: " + e.message); }
+  }
+
+  function say(t) { $("msg").textContent = t; }
+  function show(id, on) { $(id).classList.toggle("hidden", !on); }
+
+  // ---- Volume (everyone) ----
+  var vol = 1;
+  try { var sv = parseFloat(localStorage.getItem("vol")); if (!isNaN(sv)) vol = Math.min(1, Math.max(0, sv)); } catch (e) {}
+  var nativeVol = (function () { try { var t = new Audio(); t.volume = 0.5; return t.volume === 0.5; } catch (e) { return false; } })();
+  var actx = null, gainNode = null;
+  function setVol(v) {
+    vol = v;
+    try { localStorage.setItem("vol", String(v)); } catch (e) {}
+    if (gainNode) gainNode.gain.value = v;
+    if (current && nativeVol) current.volume = v;
+    $("volPct").textContent = Math.round(v * 100) + "%";
+  }
+  $("vol").value = Math.round(vol * 100);
+  $("volPct").textContent = Math.round(vol * 100) + "%";
+  $("vol").oninput = function () { setVol(this.value / 100); };
+  function makeAudio(url) {
+    var a = new Audio();
+    if (nativeVol) { a.volume = vol; a.src = url; return a; }
+    // iPhone/iPad ignore audio.volume, so route through a gain control instead
+    a.crossOrigin = "anonymous";
+    a.src = url;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!actx) { actx = new AC(); gainNode = actx.createGain(); gainNode.connect(actx.destination); }
+      gainNode.gain.value = vol;
+      if (actx.state === "suspended") actx.resume();
+      actx.createMediaElementSource(a).connect(gainNode);
+    } catch (e) {}
+    return a;
+  }
+
+  function play(url) {
+    try { if (current) current.pause(); } catch (e) {}
+    current = makeAudio(url);
+    current.play().catch(function () { say("Tap again to allow sound."); });
+  }
+
+  // ---- Random mode (set by the admin) ----
+  var settings = { enabled: false, count: 5 }, shown = null;
+  async function loadSettings() {
+    try {
+      var r = await db.from("site_settings").select("key,value").in("key", ["random_mode", "banner"]);
+      (r.data || []).forEach(function (row) {
+        var v = row.value || {};
+        if (row.key === "random_mode") {
+          settings.enabled = !!v.enabled;
+          settings.count = Math.max(1, parseInt(v.count, 10) || 5);
+        }
+        if (row.key === "banner" && v.enabled && v.text) {
+          $("banner").textContent = v.text;
+          $("banner").style.display = "block";
+        }
+      });
+    } catch (e) {}
+  }
+  function pickShown(exclude, force) {
+    if (!settings.enabled || sounds.length <= settings.count) { shown = null; return; }
+    var fresh = sounds.filter(function (s) { return exclude.indexOf(s.id) < 0; });
+    var pool = fresh.length >= settings.count ? fresh : sounds.slice();
+    for (var i = pool.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1)), t = pool[i]; pool[i] = pool[j]; pool[j] = t;
+    }
+    var ids = pool.slice(0, settings.count).map(function (s) { return s.id; });
+    if (force && sounds.some(function (s) { return s.id === force; }) && ids.indexOf(force) < 0) ids[0] = force;
+    shown = ids;
+  }
+
+  var SHARE_SVG = '<svg viewBox="0 0 24 24"><path d="M18 16a3 3 0 0 0-2.1.9l-7.1-4.2a3.2 3.2 0 0 0 0-1.4l7-4.1A3 3 0 1 0 15 5a3 3 0 0 0 .1.7L8 9.8a3 3 0 1 0 0 4.4l7.1 4.2A3 3 0 1 0 18 16z"/></svg>';
+
+  async function shareSound(id) {
+    var url = location.origin + location.pathname + "#" + id;
+    try {
+      if (navigator.share) { await navigator.share({ title: "Sound", url: url }); return; }
+      await navigator.clipboard.writeText(url);
+      say("Link copied!");
+    } catch (e) { say(url); }
+  }
+
+  function makeCell(s, withId) {
+    var url = db.storage.from("sounds").getPublicUrl(s.path).data.publicUrl;
+    var cell = document.createElement("div");
+    cell.className = "cell";
+    if (withId) cell.id = s.id;
+
+    var wrap = document.createElement("div");
+    wrap.className = "padwrap";
+    wrap.style.setProperty("--c", s.color);
+    wrap.innerHTML = '<div class="base"></div>';
+    var pad = document.createElement("button");
+    pad.className = "pad";
+    pad.setAttribute("aria-label", s.name);
+    pad.innerHTML = '<div class="side"></div><div class="top"></div>';
+    pad.onclick = function () { play(url); if (withId && shown) { pickShown(shown); render(); } };
+    wrap.appendChild(pad);
+
+    var inMine = mine.indexOf(s.id) > -1;
+    var plus = document.createElement("button");
+    plus.className = "plus" + (inMine ? " in" : "");
+    plus.textContent = inMine ? "\u2713" : "+";
+    plus.title = inMine ? "Remove from my soundboard" : "Add to my soundboard";
+    plus.onclick = function () { toggleMine(s.id); };
+    wrap.appendChild(plus);
+
+    cell.appendChild(wrap);
+
+    var label = document.createElement("div");
+    label.className = "label";
+    label.textContent = s.name;
+    cell.appendChild(label);
+
+    var icons = document.createElement("div");
+    icons.className = "icons";
+    var sh = document.createElement("button");
+    sh.innerHTML = SHARE_SVG;
+    sh.setAttribute("aria-label", "Share");
+    sh.onclick = function () { shareSound(s.id); };
+    icons.appendChild(sh);
+    cell.appendChild(icons);
+    return cell;
+  }
+
+  function fill(el, list, withId) {
+    el.innerHTML = "";
+    list.forEach(function (s) { el.appendChild(makeCell(s, withId)); });
+  }
+
+  function render() {
+    var list0 = sounds;
+    if (shown) list0 = shown.map(function (id) { return sounds.filter(function (s) { return s.id === id; })[0]; }).filter(Boolean);
+    fill($("grid"), list0, true);
+    $("randNote").textContent = shown ? "Showing " + list0.length + " random sounds. They shuffle every time you play one." : "";
+    var hint = $("mineHint");
+    hint.innerHTML = "";
+    if (user) {
+      var list = sounds.filter(function (s) { return mine.indexOf(s.id) > -1; });
+      fill($("mineGrid"), list, false);
+      if (!list.length) hint.textContent = "Nothing here yet. Tap the green + on any sound below to add it.";
+    } else {
+      $("mineGrid").innerHTML = "";
+      hint.appendChild(document.createTextNode("Want your own soundboard? "));
+      var b = document.createElement("button");
+      b.textContent = "Sign in or create a free account";
+      b.onclick = function () { openAuth("Create a free account (or sign in) to make your own soundboard."); };
+      hint.appendChild(b);
+    }
+    say(sounds.length ? "" : "No sounds yet.");
+  }
+
+  async function load() {
+    var res = await db.from("sounds").select("*").order("created_at", { ascending: true });
+    if (res.error) { say("Error: " + res.error.message); return; }
+    sounds = res.data;
+    pickShown(shown || [], location.hash.replace("#", ""));
+    render();
+  }
+
+  function highlightFromLink() {
+    var id = location.hash.replace("#", "");
+    var el = id && $(id);
+    if (el) { el.scrollIntoView({ block: "center" }); el.classList.add("pulse"); }
+  }
+
+  // ---- Sign in / sign up ----
+  $("authBtn").onclick = async function () {
+    if (user) { await db.auth.signOut(); say(""); } else openAuth();
+  };
+  $("doCancel").onclick = function () { show("authBox", false); };
+  $("doIn").onclick = async function () {
+    authSay("Signing in...");
+    var r = await db.auth.signInWithPassword({ email: $("em").value.trim(), password: $("pw2").value });
+    if (r.error) { authSay(r.error.message === "Invalid login credentials" ? "Wrong email or password." : r.error.message); return; }
+    $("pw2").value = ""; show("authBox", false); authSay("");
+  };
+  $("doUp").onclick = async function () {
+    var email = $("em").value.trim(), pw = $("pw2").value;
+    authSay("Creating account...");
+    try {
+      var f = new FormData();
+      f.append("action", "signup");
+      f.append("email", email);
+      f.append("pw", pw);
+      var r = await fetch(FN, { method: "POST", body: f });
+      var j = await r.json().catch(function () { return { error: "Bad response" }; });
+      if (!r.ok) throw new Error(j.error || "Failed");
+      var si = await db.auth.signInWithPassword({ email: email, password: pw });
+      if (si.error) throw si.error;
+      $("pw2").value = ""; show("authBox", false); authSay("");
+    } catch (e) { authSay(e.message); }
+  };
+  $("pw2").onkeydown = function (e) { if (e.key === "Enter") $("doIn").onclick(); };
+  var wantAdmin = false;
+  async function goAdmin() {
+    var m = $("adminMsg");
+    if (!user) { wantAdmin = true; openAuth("Sign in with your admin account"); return; }
+    m.textContent = "Checking...";
+    var r = await db.rpc("is_admin");
+    if (r.data === true) { location.href = "admin.html"; }
+    else { m.textContent = "This account is not an admin."; }
+  }
+  $("adminBtn").onclick = goAdmin;
+  db.auth.onAuthStateChange(function (ev, session) {
+    user = session ? session.user : null;
+    refreshAuth();
+    setTimeout(async function () { await loadMine(); render(); if (wantAdmin && user) { wantAdmin = false; goAdmin(); } if (unlockAfter && user) { unlockAfter = false; doUnlock(); } }, 0);
+  });
+
+  function dropZone(p, multi) {
+    var st = { files: [] };
+    var box = $(p + "drop"), inp = $(p + "file");
+    function setFiles(list) {
+      var a = Array.prototype.filter.call(list, function (f) { return f.type.indexOf("audio/") === 0; });
+      if (!multi) a = a.slice(0, 1);
+      st.files = a;
+      $(p + "picked").textContent = a.map(function (f) { return f.name; }).join(", ");
+      if (a.length === 1) $(p + "name").value = a[0].name.replace(/\.[^.]+$/, "");
+      if (list.length && !a.length) say("Audio files only.");
+    }
+    st.reset = function () { st.files = []; inp.value = ""; $(p + "name").value = ""; $(p + "picked").textContent = ""; };
+    box.onclick = function () { inp.click(); };
+    inp.onchange = function () { setFiles(inp.files); };
+    ["dragenter", "dragover"].forEach(function (ev) {
+      box.addEventListener(ev, function (e) { e.preventDefault(); box.classList.add("over"); });
+    });
+    ["dragleave", "drop"].forEach(function (ev) {
+      box.addEventListener(ev, function (e) { e.preventDefault(); box.classList.remove("over"); });
+    });
+    box.addEventListener("drop", function (e) { setFiles(e.dataTransfer.files); });
+    return st;
+  }
+  window.addEventListener("dragover", function (e) { e.preventDefault(); });
+  window.addEventListener("drop", function (e) { e.preventDefault(); });
+  var pubDrop = dropZone("p", false);
+
+  // ---- Public: submit a sound ----
+  $("psubmit").onclick = async function () {
+    var f = pubDrop.files[0];
+    if (!f) { say("Pick a sound first."); return; }
+    if (f.size > 5 * 1024 * 1024) { say("The file must be under 5 MB."); return; }
+    say("Sending...");
+    try {
+      var fd = new FormData();
+      fd.append("action", "submit");
+      fd.append("file", f);
+      fd.append("name", $("pname").value);
+      fd.append("color", $("pcolor").value);
+      var r = await fetch(FN, { method: "POST", body: fd });
+      var j = await r.json().catch(function () { return { error: "Bad response" }; });
+      if (!r.ok) throw new Error(j.error || "Failed");
+      pubDrop.reset();
+      say("Thanks! Your sound will show up once it is approved.");
+    } catch (e) { say("Could not send: " + e.message); }
+  };
+
+  // ---- Kiosk lock (set from the admin page) ----
+  var kiosk = false, unlockAfter = false;
+  try { kiosk = localStorage.getItem("kiosk") === "1"; } catch (e) {}
+  function keepAwake() { try { if (navigator.wakeLock) navigator.wakeLock.request("screen").catch(function () {}); } catch (e) {} }
+  function goFull() {
+    var el = document.documentElement, f = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (f) { try { var p = f.call(el); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
+  }
+  function isFull() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+  function trapBack() { try { history.pushState({ k: 1 }, "", location.href); } catch (e) {} }
+  function recheck() { if (kiosk && !isFull() && $("kioskStart").style.display === "none") $("kioskStart").style.display = "block"; }
+  if (kiosk) {
+    document.body.classList.add("kiosk");
+    $("kioskStart").style.display = "block";
+    $("kioskGo").onclick = function () { goFull(); keepAwake(); $("kioskStart").style.display = "none"; };
+    trapBack();
+    window.addEventListener("popstate", trapBack);
+    window.addEventListener("beforeunload", function (e) { if (kiosk) { e.preventDefault(); e.returnValue = ""; } });
+    document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+    document.addEventListener("fullscreenchange", recheck);
+    document.addEventListener("webkitfullscreenchange", recheck);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) keepAwake(); });
+  }
+  async function doUnlock() {
+    var sess = await db.auth.getSession();
+    if (!sess.data.session) {
+      unlockAfter = true;
+      document.body.classList.add("unlocking");
+      openAuth("Sign in with the admin account to unlock");
+      return;
+    }
+    var r = await db.rpc("is_admin");
+    if (r.data !== true) { alert("Only an admin can unlock."); return; }
+    kiosk = false;
+    try { localStorage.removeItem("kiosk"); } catch (e) {}
+    try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {}
+    location.reload();
+  }
+  $("lockBtn").onclick = function () { if (confirm("Unlock and leave locked mode?")) doUnlock(); };
+
+  loadSettings().then(load).then(highlightFromLink);
+</script>
+</body>
+</html>
