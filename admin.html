@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Soundboard Admin</title>
+<meta name="robots" content="noindex, nofollow">
 <style>
   :root { color-scheme: light; }
   * { box-sizing: border-box; }
@@ -85,6 +86,12 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
 <script>
+  // show problems on screen instead of failing silently
+  window.onerror = function (m) { var el = document.getElementById("msg"); if (el) el.textContent = "Error: " + m; };
+  if (!window.supabase) {
+    document.getElementById("msg").textContent = "Couldn't load the page's tools. Check your internet connection or turn off ad blockers for this site.";
+    throw new Error("supabase library missing");
+  }
   var db = supabase.createClient("https://rrzrndakqxcnnfvlodmn.supabase.co", "sb_publishable_QghoJLHFv2Ir0C9V-NdsnA_Cg8KtBN3");
   var $ = function (id) { return document.getElementById(id); };
   var audio = null, files = [];
@@ -134,14 +141,40 @@
     r.className = "row";
     r.innerHTML = '<span class="dot"></span><span class="nm"></span>';
     r.querySelector(".dot").style.background = s.color;
-    r.querySelector(".nm").textContent = s.name;
+    r.querySelector(".nm").textContent = s.name + (s.category ? "  [" + s.category + "]" : "");
     buttons.forEach(function (b) {
       var el = document.createElement("button");
       el.textContent = b[0];
-      el.onclick = b[1];
+      el.onclick = function () { b[1](r); };
       r.appendChild(el);
     });
     return r;
+  }
+
+  function editRow(s, r) {
+    r.innerHTML = "";
+    var nm = document.createElement("input");
+    nm.type = "text"; nm.value = s.name; nm.maxLength = 40;
+    nm.style.cssText = "flex:1;min-width:120px;padding:8px;font-size:16px";
+    var col = document.createElement("input");
+    col.type = "color"; col.value = s.color;
+    col.style.cssText = "width:48px;height:40px;padding:0;border:0";
+    function btn(t, fn) { var b = document.createElement("button"); b.textContent = t; b.onclick = fn; return b; }
+    var sel = document.createElement("select");
+    sel.style.cssText = "padding:8px;font-size:16px";
+    [["", "No category"], ["memes", "Memes"], ["trolling", "Trolling"]].forEach(function (o) {
+      var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; sel.appendChild(op);
+    });
+    sel.value = s.category || "";
+    r.appendChild(nm); r.appendChild(sel); r.appendChild(col);
+    r.appendChild(btn("Save", async function () {
+      var name = nm.value.trim().slice(0, 40) || "Sound";
+      var res = await db.from("sounds").update({ name: name, color: col.value, category: sel.value || null }).eq("id", s.id);
+      if (res.error) { say(res.error.message); return; }
+      say(""); refresh();
+    }));
+    r.appendChild(btn("Cancel", function () { refresh(); }));
+    nm.focus();
   }
 
   async function removeSound(s) {
@@ -153,14 +186,16 @@
   async function refresh() {
     var res = await db.from("sounds").select("*").order("created_at", { ascending: true });
     if (res.error) { say(res.error.message); return; }
-    var pend = res.data.filter(function (s) { return !s.approved; });
-    var live = res.data.filter(function (s) { return s.approved; });
+    var rows = res.data.filter(function (s) { return !s.is_private; });
+    var pend = rows.filter(function (s) { return !s.approved; });
+    var live = rows.filter(function (s) { return s.approved; });
     $("pendTitle").textContent = "Waiting for approval (" + pend.length + ")";
     $("allTitle").textContent = "All sounds (" + live.length + ")";
     $("pending").innerHTML = ""; $("all").innerHTML = "";
     pend.forEach(function (s) {
       $("pending").appendChild(row(s, [
         ["Play", function () { play(s.path); }],
+        ["Edit", function (r) { editRow(s, r); }],
         ["Approve", async function () {
           var r = await db.from("sounds").update({ approved: true }).eq("id", s.id);
           if (r.error) say(r.error.message); else refresh();
@@ -173,6 +208,7 @@
     live.forEach(function (s) {
       $("all").appendChild(row(s, [
         ["Play", function () { play(s.path); }],
+        ["Edit", function (r) { editRow(s, r); }],
         ["Delete", async function () {
           if (!confirm("Delete \"" + s.name + "\" for everyone?")) return;
           try { await removeSound(s); refresh(); } catch (e) { say(e.message); }
@@ -275,7 +311,7 @@
 
   // ---- gate: only admin accounts get in ----
   (async function () {
-    try { if (localStorage.getItem("kiosk") === "1") { location.href = "index.html"; return; } } catch (e) {}
+    try { if (localStorage.getItem("kiosk") === "1") { say("This device is locked. Tap the lock icon on the soundboard to unlock it."); setTimeout(function () { location.href = "index.html"; }, 2500); return; } } catch (e) {}
     var s = await db.auth.getSession();
     if (!s.data.session) { say("Sign in on the main page first."); setTimeout(function () { location.href = "index.html"; }, 1500); return; }
     var r = await db.rpc("is_admin");
