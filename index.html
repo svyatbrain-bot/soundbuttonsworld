@@ -3,7 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Soundboard</title>
+<title>Sound Buttons World | Free Meme Sound Effect Soundboard</title>
+<meta name="description" content="Tap big buttons to play meme and funny sound effects. Free online soundboard: make your own soundboard, share sounds, and submit new ones.">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://svyatbrain-bot.github.io/soundbuttonsworld/">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<meta name="theme-color" content="#ffffff">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Sound Buttons World">
+<meta property="og:title" content="Sound Buttons World | Free Meme Sound Effect Soundboard">
+<meta property="og:description" content="Tap big buttons to play meme and funny sound effects. Make your own soundboard for free.">
+<meta property="og:url" content="https://svyatbrain-bot.github.io/soundbuttonsworld/">
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Sound Buttons World","url":"https://svyatbrain-bot.github.io/soundbuttonsworld/","description":"Free online soundboard with meme and funny sound effect buttons."}</script>
 <style>
   :root { color-scheme: light; }
   * { box-sizing: border-box; }
@@ -78,6 +90,24 @@
   body { padding-bottom:calc(84px + env(safe-area-inset-bottom)); }
   #lockBtn { bottom:calc(72px + env(safe-area-inset-bottom)); }
   #banner { display:none; background:#ffcc00; color:#111; text-align:center; font-weight:600; font-size:17px; padding:12px 14px; border-radius:12px; margin-bottom:14px; }
+  .chips button { padding:8px 16px; font-size:16px; border:2px solid #111; border-radius:20px; background:#fff; color:#111; margin:0 8px 10px 0; }
+  .chips button.on { background:#111; color:#fff; }
+  #addBtn { padding:6px 12px; font-size:14px; border:2px solid #111; border-radius:16px; background:#fff; color:#111; }
+  @media (max-width:480px) { .head { flex-wrap:nowrap; } h1 { font-size:18px; min-width:0; } #who { display:none; } #authBar { flex-shrink:0; gap:6px; } #authBar button, #addBtn { padding:6px 10px; font-size:13px; } }
+  .overlay { position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,.55); z-index:20; display:flex; align-items:center; justify-content:center; padding:16px; }
+  .card { background:#fff; color:#111; border-radius:16px; max-width:460px; width:100%; padding:20px; max-height:90vh; overflow:auto; }
+  .card h2 { margin:0 0 10px; font-size:21px; }
+  .card ul { margin:0 0 14px; padding-left:20px; line-height:1.5; font-size:15px; }
+  .card li { margin-bottom:6px; }
+  .card .big { display:block; width:100%; padding:14px; font-size:18px; border:0; border-radius:12px; background:#111; color:#fff; }
+  .card .row2 { display:flex; justify-content:space-between; align-items:center; margin-top:14px; }
+  .card .row2 button { padding:10px 16px; font-size:16px; border:2px solid #111; border-radius:12px; background:#fff; color:#111; }
+  .card .row2 button.go { background:#111; color:#fff; }
+  .dots { text-align:center; margin-top:12px; }
+  .dots span { display:inline-block; width:9px; height:9px; border-radius:50%; background:#ccc; margin:0 3px; }
+  .dots span.on { background:#111; }
+  #tourText { font-size:16px; line-height:1.5; min-height:96px; }
+  #helpBtn { width:32px; height:32px; padding:0 !important; border-radius:50%; font-weight:700; }
   .hidden { display:none; }
   #msg { font-size:14px; min-height:18px; }
   #adminLink { margin-top:24px; text-align:center; }
@@ -86,10 +116,27 @@
 </style>
 </head>
 <body>
+<noscript><p>Sound Buttons World is a free online soundboard of meme and funny sound effects. Turn on JavaScript to play the sounds.</p></noscript>
 <div id="banner"></div>
 <div class="head">
-  <h1>Soundboard</h1>
-  <div id="authBar"><span id="who"></span><button id="authBtn">Sign in</button></div>
+  <h1>Sound Buttons World</h1>
+  <div id="authBar"><button id="addBtn">&#11014; Add sound</button><button id="helpBtn" title="How to use" aria-label="How to use">?</button><span id="who"></span><button id="authBtn">Sign in</button></div>
+</div>
+<p id="intro" class="nk" style="margin:0 0 12px;font-size:15px;color:#444">Tap a button to play a sound effect. Create a free account to build your own soundboard, or submit a sound for others to enjoy.</p>
+<div class="bar hidden" id="submitBox">
+  <strong style="flex-basis:100%">Add a sound</strong>
+  <div style="flex-basis:100%;font-size:15px;line-height:1.7">
+    <label><input type="radio" name="vis" value="public" checked> Share with everyone <small>(I review it first)</small></label><br>
+    <label><input type="radio" name="vis" value="private"> Personal use only <small>(copyrighted sound? pick this. Only you can hear it, no review.)</small></label>
+  </div>
+  <div id="quota" style="flex-basis:100%;font-size:14px;color:#444"></div>
+  <div id="pdrop">Drop an audio file here, or tap to choose<br><small id="ppicked"></small></div>
+  <input type="file" id="pfile" accept="audio/*" class="hidden">
+  <input type="text" id="pname" placeholder="Button name">
+  <label>Color <input type="color" id="pcolor" value="#2563eb"></label>
+  <button id="psubmit">Send</button>
+  <button id="pclose">Close</button>
+  <div id="subMsg" style="flex-basis:100%;font-size:15px;min-height:18px"></div>
 </div>
 <div id="authBox" class="bar hidden">
   <strong id="authHint" style="flex-basis:100%">Sign in</strong>
@@ -107,16 +154,14 @@
 <h2>All sounds</h2>
 <div id="randNote" style="font-size:14px;color:#555;margin-bottom:8px"></div>
 <div id="grid" class="grid"></div>
-<div id="msg"></div>
 
-<div class="bar" id="submitBox">
-  <strong style="flex-basis:100%">Submit a sound <small>(it shows up after it is approved)</small></strong>
-  <div id="pdrop">Drop an audio file here, or tap to choose<br><small id="ppicked"></small></div>
-  <input type="file" id="pfile" accept="audio/*" class="hidden">
-  <input type="text" id="pname" placeholder="Button name">
-  <label>Color <input type="color" id="pcolor" value="#2563eb"></label>
-  <button id="psubmit">Send</button>
+<div id="catSec" class="nk">
+  <h2>Categories</h2>
+  <div class="chips" id="chips"></div>
+  <div id="catGrid" class="grid"></div>
+  <div id="catEmpty" style="font-size:15px;color:#555"></div>
 </div>
+<div id="msg"></div>
 
 <div id="adminLink"><button id="adminBtn">Admin</button><div id="adminMsg"></div></div>
 
@@ -125,6 +170,29 @@
   <input type="range" id="vol" min="0" max="100" step="1" aria-label="Volume">
   <span aria-hidden="true">&#128266;</span>
   <span id="volPct"></span>
+</div>
+
+<div id="accept" class="overlay hidden" role="dialog" aria-modal="true">
+  <div class="card">
+    <h2>Welcome to Sound Buttons World</h2>
+    <ul>
+      <li>Tap a button to play a sound. Sounds can be loud, so check your volume.</li>
+      <li>Sounds are added by visitors. Only add sounds you have the right to share.</li>
+      <li>Have a copyrighted sound? Add it as <b>Personal use only</b>. Only you can hear it.</li>
+      <li>You can add 5 sounds a month. Shared sounds are reviewed first, and any sound can be removed.</li>
+      <li>An account keeps just your email and the sounds you saved.</li>
+    </ul>
+    <button class="big" id="acceptBtn">I accept</button>
+  </div>
+</div>
+
+<div id="tour" class="overlay hidden" role="dialog" aria-modal="true">
+  <div class="card">
+    <h2 id="tourTitle"></h2>
+    <div id="tourText"></div>
+    <div class="dots" id="tourDots"></div>
+    <div class="row2"><button id="tourBack">Back</button><button id="tourSkip">Skip</button><button id="tourNext" class="go">Next</button></div>
+  </div>
 </div>
 
 <button id="lockBtn" title="Unlock">&#128274;</button>
@@ -260,7 +328,7 @@
   }
 
   function makeCell(s, withId) {
-    var url = db.storage.from("sounds").getPublicUrl(s.path).data.publicUrl;
+    var url = urlFor(s);
     var cell = document.createElement("div");
     cell.className = "cell";
     if (withId) cell.id = s.id;
@@ -282,13 +350,25 @@
     plus.textContent = inMine ? "\u2713" : "+";
     plus.title = inMine ? "Remove from my soundboard" : "Add to my soundboard";
     plus.onclick = function () { toggleMine(s.id); };
-    wrap.appendChild(plus);
+    if (s.approved && !s.is_private) wrap.appendChild(plus);
+    if (user && s.is_private && s.owner_id === user.id) {
+      var d = document.createElement("button");
+      d.className = "del";
+      d.textContent = "\u00d7";
+      d.onclick = async function () {
+        if (!confirm("Delete \"" + s.name + "\" from your soundboard?")) return;
+        await db.storage.from("private-sounds").remove([s.path]);
+        var r = await db.from("sounds").delete().eq("id", s.id);
+        if (r.error) say(r.error.message); else load();
+      };
+      wrap.appendChild(d);
+    }
 
     cell.appendChild(wrap);
 
     var label = document.createElement("div");
     label.className = "label";
-    label.textContent = s.name;
+    label.textContent = s.name + (s.is_private ? " (private)" : (!s.approved ? " (waiting)" : ""));
     cell.appendChild(label);
 
     var icons = document.createElement("div");
@@ -298,13 +378,29 @@
     sh.setAttribute("aria-label", "Share");
     sh.onclick = function () { shareSound(s.id); };
     icons.appendChild(sh);
-    cell.appendChild(icons);
+    if (s.approved && !s.is_private) cell.appendChild(icons);
     return cell;
   }
 
   function fill(el, list, withId) {
     el.innerHTML = "";
     list.forEach(function (s) { el.appendChild(makeCell(s, withId)); });
+  }
+
+  var CATS = [["memes", "Memes"], ["trolling", "Trolling"]], catSel = null;
+  function renderCats() {
+    var chips = $("chips"); chips.innerHTML = "";
+    CATS.forEach(function (c) {
+      var n = sounds.filter(function (s) { return s.category === c[0]; }).length;
+      var b = document.createElement("button");
+      b.textContent = c[1] + " (" + n + ")";
+      if (catSel === c[0]) b.className = "on";
+      b.onclick = function () { catSel = (catSel === c[0]) ? null : c[0]; renderCats(); };
+      chips.appendChild(b);
+    });
+    var list = catSel ? sounds.filter(function (s) { return s.category === catSel; }) : [];
+    fill($("catGrid"), list, false);
+    $("catEmpty").textContent = (catSel && !list.length) ? "No sounds in this category yet." : "";
   }
 
   function render() {
@@ -316,6 +412,7 @@
     hint.innerHTML = "";
     if (user) {
       var list = sounds.filter(function (s) { return mine.indexOf(s.id) > -1; });
+      ownRows.forEach(function (s) { if (!list.some(function (x) { return x.id === s.id; })) list.push(s); });
       fill($("mineGrid"), list, false);
       if (!list.length) hint.textContent = "Nothing here yet. Tap the green + on any sound below to add it.";
     } else {
@@ -326,13 +423,27 @@
       b.onclick = function () { openAuth("Create a free account (or sign in) to make your own soundboard."); };
       hint.appendChild(b);
     }
+    renderCats();
     say(sounds.length ? "" : "No sounds yet.");
   }
 
+  var ownRows = [], signed = {};
+  function urlFor(s) {
+    if (s.is_private) return signed[s.path] || "";
+    return db.storage.from("sounds").getPublicUrl(s.path).data.publicUrl;
+  }
   async function load() {
     var res = await db.from("sounds").select("*").order("created_at", { ascending: true });
     if (res.error) { say("Error: " + res.error.message); return; }
-    sounds = res.data;
+    var rows = res.data;
+    sounds = rows.filter(function (s) { return s.approved && !s.is_private; });
+    ownRows = user ? rows.filter(function (s) { return s.owner_id === user.id; }) : [];
+    var paths = ownRows.filter(function (s) { return s.is_private; }).map(function (s) { return s.path; });
+    signed = {};
+    if (paths.length) {
+      var sg = await db.storage.from("private-sounds").createSignedUrls(paths, 86400);
+      if (sg.data) sg.data.forEach(function (x) { if (x.signedUrl) signed[x.path] = x.signedUrl; });
+    }
     pickShown(shown || [], location.hash.replace("#", ""));
     render();
   }
@@ -384,9 +495,10 @@
   db.auth.onAuthStateChange(function (ev, session) {
     user = session ? session.user : null;
     refreshAuth();
-    setTimeout(async function () { await loadMine(); render(); if (wantAdmin && user) { wantAdmin = false; goAdmin(); } if (unlockAfter && user) { unlockAfter = false; doUnlock(); } }, 0);
+    setTimeout(async function () { await loadMine(); await load(); if (wantAdmin && user) { wantAdmin = false; goAdmin(); } if (unlockAfter && user) { unlockAfter = false; doUnlock(); } }, 0);
   });
 
+  function subSay(t) { $("subMsg").textContent = t; }
   function dropZone(p, multi) {
     var st = { files: [] };
     var box = $(p + "drop"), inp = $(p + "file");
@@ -396,7 +508,7 @@
       st.files = a;
       $(p + "picked").textContent = a.map(function (f) { return f.name; }).join(", ");
       if (a.length === 1) $(p + "name").value = a[0].name.replace(/\.[^.]+$/, "");
-      if (list.length && !a.length) say("Audio files only.");
+      if (list.length && !a.length) (p ? subSay : say)("Audio files only.");
     }
     st.reset = function () { st.files = []; inp.value = ""; $(p + "name").value = ""; $(p + "picked").textContent = ""; };
     box.onclick = function () { inp.click(); };
@@ -415,23 +527,43 @@
   var pubDrop = dropZone("p", false);
 
   // ---- Public: submit a sound ----
+  async function loadQuota() {
+    var d = new Date();
+    var start = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString();
+    var r = await db.from("sound_uploads").select("id", { count: "exact", head: true }).gte("created_at", start);
+    $("quota").textContent = r.error ? "" : Math.max(0, 5 - (r.count || 0)) + " of 5 uploads left this month (resets on the 1st).";
+  }
+  $("addBtn").onclick = function () {
+    if (!user) { openAuth("Sign in or create a free account to add a sound."); return; }
+    var opening = $("submitBox").classList.contains("hidden");
+    subSay(""); show("submitBox", opening);
+    if (opening) loadQuota();
+  };
+  $("pclose").onclick = function () { show("submitBox", false); };
   $("psubmit").onclick = async function () {
     var f = pubDrop.files[0];
-    if (!f) { say("Pick a sound first."); return; }
-    if (f.size > 5 * 1024 * 1024) { say("The file must be under 5 MB."); return; }
-    say("Sending...");
+    if (!f) { subSay("Pick a sound first."); return; }
+    if (f.size > 5 * 1024 * 1024) { subSay("The file must be under 5 MB."); return; }
+    var sess = await db.auth.getSession();
+    var tok = sess.data.session && sess.data.session.access_token;
+    if (!tok) { subSay("Sign in first."); return; }
+    var vis = document.querySelector('input[name="vis"]:checked').value;
+    subSay("Sending...");
     try {
       var fd = new FormData();
       fd.append("action", "submit");
       fd.append("file", f);
       fd.append("name", $("pname").value);
       fd.append("color", $("pcolor").value);
-      var r = await fetch(FN, { method: "POST", body: fd });
+      fd.append("visibility", vis);
+      var r = await fetch(FN, { method: "POST", body: fd, headers: { Authorization: "Bearer " + tok } });
       var j = await r.json().catch(function () { return { error: "Bad response" }; });
       if (!r.ok) throw new Error(j.error || "Failed");
       pubDrop.reset();
-      say("Thanks! Your sound will show up once it is approved.");
-    } catch (e) { say("Could not send: " + e.message); }
+      subSay(vis === "private" ? "Saved to your soundboard!" : "Thanks! Your sound will show up once it is approved.");
+      loadQuota();
+      load();
+    } catch (e) { subSay("Could not add: " + e.message); }
   };
 
   // ---- Kiosk lock (set from the admin page) ----
@@ -473,6 +605,45 @@
     location.reload();
   }
   $("lockBtn").onclick = function () { if (confirm("Unlock and leave locked mode?")) doUnlock(); };
+
+  // ---- Welcome screen + how-to tour ----
+  var TOUR = [
+    ["Play a sound", "Tap any big button to play it. Tap another button to switch sounds."],
+    ["Volume", "Use the slider at the very bottom to make sounds quieter or louder."],
+    ["Make your own soundboard", "Create a free account with the Sign in button at the top. Then tap the green + on any sound to save it. Your saved sounds show up at the top under My soundboard."],
+    ["Browse by category", "Scroll to the bottom and tap Memes or Trolling to see sounds of that kind."],
+    ["Add your own sounds", "Tap Add sound at the top. You can add 5 a month. Choose Share with everyone (it is reviewed first), or Personal use only for copyrighted sounds. Only you can hear those."],
+    ["Share a sound", "Tap the share icon under a sound to send a link to a friend."]
+  ];
+  var tourAt = 0;
+  function tourShow() {
+    $("tourTitle").textContent = (tourAt + 1) + ". " + TOUR[tourAt][0];
+    $("tourText").textContent = TOUR[tourAt][1];
+    var d = "";
+    for (var i = 0; i < TOUR.length; i++) d += '<span' + (i === tourAt ? ' class="on"' : '') + '></span>';
+    $("tourDots").innerHTML = d;
+    $("tourBack").style.visibility = tourAt ? "visible" : "hidden";
+    $("tourNext").textContent = tourAt === TOUR.length - 1 ? "Done" : "Next";
+  }
+  function openTour() { tourAt = 0; tourShow(); show("tour", true); }
+  function closeTour() { show("tour", false); try { localStorage.setItem("toured", "1"); } catch (e) {} }
+  $("tourNext").onclick = function () { if (tourAt >= TOUR.length - 1) closeTour(); else { tourAt++; tourShow(); } };
+  $("tourBack").onclick = function () { if (tourAt > 0) { tourAt--; tourShow(); } };
+  $("tourSkip").onclick = closeTour;
+  $("helpBtn").onclick = openTour;
+
+  var accepted = false;
+  try { accepted = localStorage.getItem("accepted") === "v1"; } catch (e) {}
+  if (!accepted && !kiosk) {
+    show("accept", true);
+    $("acceptBtn").onclick = function () {
+      show("accept", false);
+      try { localStorage.setItem("accepted", "v1"); } catch (e) {}
+      var toured = false;
+      try { toured = localStorage.getItem("toured") === "1"; } catch (e) {}
+      if (!toured) openTour();
+    };
+  }
 
   loadSettings().then(load).then(highlightFromLink);
 </script>
